@@ -1,0 +1,59 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+.Python
+
+# Virtual envs
+.venv/
+venv/
+.env
+
+# Jupyter
+.ipynb_checkpoints/
+*.nbconvert.ipynb
+
+# Poetry
+poetry.toml
+
+# macOS
+.DS_Store
+
+# IDE
+.idea/
+.vscode/
+
+# Data (ignore contents, keep folder structure)
+data/**
+!data/
+!data/**/
+!data/**/.gitkeep
+
+# Models (generated artifacts)
+models/**
+!models/
+!models/**/
+!models/**/.gitkeep
+
+# Reports / figures (generated artifacts)
+reports/**
+!reports/
+!reports/**/
+!reports/**/.gitkeep
+
+# Logs / temp
+tmp/
+logs/
+*.log
+
+# Pytest / coverage
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Build
+dist/
+build/
+*.egg-info/
