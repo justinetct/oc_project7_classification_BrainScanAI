@@ -20,12 +20,15 @@ Structure de départ du projet : arborescence, Poetry, configuration centralisé
 │   └── figures/
 ├── scripts/
 │   ├── dry_run_repro.py
+│   ├── find_duplicated_hashes.py
 │   └── smoke_test.py
 ├── src/
 │   ├── __init__.py
 │   ├── config.py
 │   └── utils/
 │       ├── __init__.py
+│       ├── duplicated_hashes.py
+│       ├── images.py
 │       └── io.py
 ├── tests/
 ├── .gitignore
@@ -94,6 +97,7 @@ Le notebook `notebooks/01_import_data.ipynb` couvre l'étape d'import et d'explo
 
 Exports utiles générés par le notebook :
 - `data/processed/step1/problem_files.csv` : liste consolidée des fichiers problématiques détectés
+- `data/processed/step1/unlabeled_files_to_remove.csv` : liste des fichiers non labellisés à supprimer selon la règle retenue
 
 ## 5) Doublons exacts et stratégie de suppression
 
@@ -119,6 +123,20 @@ Bilan observé à l'étape 1 :
 ### Export associé
 - `data/processed/step1/unlabeled_files_to_remove.csv` : liste des fichiers non labellisés à supprimer selon la règle retenue
 
+### Script dédié
+
+Le script `scripts/find_duplicated_hashes.py` permet de :
+- recalculer les hashes SHA256 sur le dataset
+- qualifier les groupes de doublons exacts
+- lister les fichiers à supprimer selon la règle retenue
+- exporter des grilles d'illustration en PNG pour vérification visuelle
+
+Exports produits par ce script :
+- `data/processed/step1/duplicate_files_to_remove.csv`
+- `data/processed/step1/duplicate_problem_files.csv`
+- `reports/figures/duplicate_groups_size_2_part_*.png`
+- `reports/figures/duplicate_groups_size_3.png`
+
 ## 6) Commandes utiles
 
 Le `Makefile` fournit des raccourcis facultatifs vers les commandes Poetry.
@@ -130,6 +148,11 @@ make test         # pytest
 make lint         # ruff check src tests
 make format       # black src tests
 make smoke        # script de smoke test
+```
+
+Exemple utile pour les doublons exacts :
+```bash
+poetry run python scripts/find_duplicated_hashes.py
 ```
 
 Toutes les commandes peuvent aussi être lancées avec `poetry run ...`.
