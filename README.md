@@ -95,7 +95,31 @@ Le notebook `notebooks/01_import_data.ipynb` couvre l'étape d'import et d'explo
 Exports utiles générés par le notebook :
 - `data/processed/step1/problem_files.csv` : liste consolidée des fichiers problématiques détectés
 
-## 5) Commandes utiles
+## 5) Doublons exacts et stratégie de suppression
+
+L'exploration du dataset a mis en évidence des **doublons exacts** (fichiers avec le même hash SHA256).
+
+Bilan observé à l'étape 1 :
+- `186` fichiers impliqués dans des doublons exacts
+- `90` groupes de doublons exacts
+- `59` groupes uniquement dans `sans_label`
+- `31` groupes entre `avec_labels` et `sans_label`
+
+### Point de vigilance
+- certains doublons se trouvent entre `avec_labels` et `sans_label`
+- ces doublons ne sont pas considérés comme intentionnels
+- ils doivent être traités avant les étapes suivantes pour éviter une redondance inutile et un risque de fuite d'information
+
+### Règle retenue
+- si un doublon exact existe entre `avec_labels` et `sans_label`, la version **labellisée** est conservée
+- la version **non labellisée** correspondante est supprimée
+- si plusieurs doublons exacts existent uniquement dans `sans_label`, une seule occurrence est conservée et les autres sont supprimées
+- les doublons ne sont pas supprimés automatiquement dans le notebook ; une liste dédiée est exportée pour traçabilité
+
+### Export associé
+- `data/processed/step1/unlabeled_files_to_remove.csv` : liste des fichiers non labellisés à supprimer selon la règle retenue
+
+## 6) Commandes utiles
 
 Le `Makefile` fournit des raccourcis facultatifs vers les commandes Poetry.
 
@@ -110,7 +134,7 @@ make smoke        # script de smoke test
 
 Toutes les commandes peuvent aussi être lancées avec `poetry run ...`.
 
-## 6) Config projet
+## 7) Config projet
 
 Le fichier `src/config.py` centralise :
 - les chemins (`data/`, `notebooks/`, `reports/`, `models/`, etc.)
@@ -123,9 +147,9 @@ Le fichier `src/config.py` centralise :
 
 Le fichier peut évoluer au fil du projet (paths des embeddings, pseudo-labels, etc.).
 
-## 7) Notes importantes pour le projet 7
+## 8) Notes importantes pour le projet 7
 
 - Séparer les données fortement labellisées et faiblement labellisées (pseudo-labels / clustering)
 - Sauvegarder les artefacts intermédiaires (embeddings, visualisations, résultats)
 - La seed de reproductibilité est définie dans `src/config.py`
-- Les doublons exacts entre sous-ensembles doivent être considérés comme un point de vigilance, pas supprimés automatiquement
+- Les doublons exacts entre sous-ensembles ont été détectés dès l'étape 1 et font l'objet d'une stratégie de suppression documentée dans ce README
