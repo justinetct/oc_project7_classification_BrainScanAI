@@ -22,8 +22,8 @@ IMAGE_SIZE = 224
 BATCH_SIZE = 32
 NUM_WORKERS = 0  # 0 = safe default on macOS / notebooks
 NUM_CLASSES = 2  # à adapter si besoin
-LABELED_DIRNAME = "strongly_labeled"
-UNLABELED_DIRNAME = "unlabeled"
+LABELED_DIRNAME = "avec_labels"
+UNLABELED_DIRNAME = "sans_label"
 WEAK_LABELS_DIRNAME = "weakly_labeled"
 
 
@@ -38,6 +38,9 @@ class Paths:
     interim: Path
     processed: Path
     external: Path
+    labeled: Path
+    unlabeled: Path
+    weakly_labeled: Path
 
     notebooks: Path
     src: Path
@@ -63,14 +66,20 @@ def get_paths() -> Paths:
 
     data = root / "data"
     processed = data / "processed"
+    raw = data / "raw"
+    labeled = raw / LABELED_DIRNAME
+    unlabeled = raw / UNLABELED_DIRNAME
 
     return Paths(
         root=root,
         data=data,
-        raw=data / "raw",
+        raw=raw,
         interim=data / "interim",
         processed=processed,
         external=data / "external",
+        labeled=labeled,
+        unlabeled=unlabeled,
+        weakly_labeled=processed / WEAK_LABELS_DIRNAME,
         notebooks=root / "notebooks",
         src=root / "src",
         tests=root / "tests",
@@ -112,6 +121,8 @@ DEVICE = get_device()
 def ensure_dirs() -> None:
     dirs = [
         PATHS.raw,
+        PATHS.labeled,
+        PATHS.unlabeled,
         PATHS.interim,
         PATHS.processed,
         PATHS.external,
