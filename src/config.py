@@ -48,6 +48,7 @@ class Paths:
     figures: Path
     models: Path
     logs: Path
+    runs: Path
     tmp: Path
 
     features: Path
@@ -78,6 +79,7 @@ def get_paths() -> Paths:
         figures=root / "reports" / "figures",
         models=root / "models",
         logs=root / "logs",
+        runs=root / "logs" / "runs",
         tmp=root / "tmp",
         features=processed / "features",
         embeddings=processed / "embeddings",
@@ -118,6 +120,7 @@ def ensure_dirs() -> None:
         PATHS.figures,
         PATHS.models,
         PATHS.logs,
+        PATHS.runs,
         PATHS.tmp,
         PATHS.features,
         PATHS.embeddings,
@@ -178,4 +181,3 @@ def mask_path(value: str | Path) -> str:
 def get_notebook_header() -> str:
     """Return a safe one-line header for notebooks (no absolute local path)."""
     return f"{PATHS.root.name} ({SAFE_ROOT_LABEL})"
-
