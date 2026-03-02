@@ -43,6 +43,10 @@ reports/**
 !reports/**/
 !reports/**/.gitkeep
 
+# MLflow local stores
+mlruns/
+mlruns_evaluation/
+
 # Logs / temp
 tmp/
 logs/
