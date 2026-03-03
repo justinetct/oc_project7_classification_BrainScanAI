@@ -5,11 +5,12 @@
 - [1) Mise en place du projet](#1-mise-en-place-du-projet)
 - [2) Smoke test (device + imports)](#2-smoke-test-device--imports)
 - [3) Notebook d'exploration des données](#3-notebook-dexploration-des-données)
-- [4) Doublons exacts et stratégie de suppression](#4-doublons-exacts-et-stratégie-de-suppression)
-- [5) Quasi-doublons : point d’attention méthodologique](#5-quasi-doublons--point-dattention-méthodologique)
-- [6) Commandes utiles](#6-commandes-utiles)
-- [7) Config projet](#7-config-projet)
-- [8) Notes importantes pour le projet 7](#8-notes-importantes-pour-le-projet-7)
+- [4) Notebook de preprocessing et extraction de features](#4-notebook-de-preprocessing-et-extraction-de-features)
+- [5) Doublons exacts et stratégie de suppression](#5-doublons-exacts-et-stratégie-de-suppression)
+- [6) Quasi-doublons : point d’attention méthodologique](#6-quasi-doublons--point-dattention-méthodologique)
+- [7) Commandes utiles](#7-commandes-utiles)
+- [8) Config projet](#8-config-projet)
+- [9) Notes importantes pour le projet 7](#9-notes-importantes-pour-le-projet-7)
 
 ## 1) Mise en place du projet
 
@@ -26,12 +27,15 @@ Structure de départ du projet : arborescence, Poetry, configuration centralisé
 ├── models/
 ├── notebooks/
 │   ├── 00_smoke_test.ipynb
-│   └── 01_import_data.ipynb
+│   ├── 00_near_duplicates_review.ipynb
+│   ├── 01_import_data.ipynb
+│   └── 02_preprocessing_and_feature_extraction.ipynb
 ├── reports/
 │   └── figures/
 ├── scripts/
 │   ├── dry_run_repro.py
 │   ├── find_duplicated_hashes.py
+│   ├── find_near_duplicates.py
 │   └── smoke_test.py
 ├── src/
 │   ├── __init__.py
@@ -107,7 +111,27 @@ Exports utiles générés par le notebook :
 - `data/processed/step1/unlabeled_files_to_remove.csv` : liste des fichiers non labellisés à supprimer selon la règle retenue pour les doublons exacts
 - `data/processed/step1/near_duplicates.txt` : résultats textuels de la détection des quasi-doublons
 
-## 4) Doublons exacts et stratégie de suppression
+## 4) Notebook de preprocessing et extraction de features
+
+Le notebook `notebooks/02_preprocessing_and_feature_extraction.ipynb` couvre l'étape 2 du projet : préparation des images et extraction d'embeddings avec un backbone pré-entraîné.
+
+Principaux éléments couverts :
+- définition de deux pipelines de transformation (`eval_transforms` et `train_transforms`)
+- redimensionnement des images en `224×224`
+- conversion grayscale → RGB (3 canaux) pour compatibilité avec `ResNet18`
+- normalisation avec les statistiques `ImageNet`
+- augmentations légères pour l'entraînement (`RandomRotation`, `RandomAffine`)
+- création d'un `Dataset` PyTorch et d'un `DataLoader`
+- extraction des embeddings via un hook sur la couche `avgpool` de `ResNet18`
+- contrôles d'exploitabilité des embeddings (shape, dtype, absence de `NaN` / `Inf`, stats descriptives)
+- sauvegarde des embeddings et des métadonnées associées
+- vérification du rechargement depuis disque
+
+Sorties générées par le notebook :
+- `data/processed/embeddings/resnet18_avgpool.npy` : matrice d'embeddings `99 × 512` en `float32`
+- `data/processed/embeddings/resnet18_metadata.csv` : métadonnées associées (`filename`, `label`, `label_idx`)
+
+## 5) Doublons exacts et stratégie de suppression
 
 L'exploration du dataset a mis en évidence des **doublons exacts** (fichiers avec le même hash SHA256).
 
@@ -145,7 +169,7 @@ Exports produits par ce script :
 - `reports/figures/duplicate_groups_size_2_part_*.png`
 - `reports/figures/duplicate_groups_size_3.png`
 
-## 5) Quasi-doublons : point d’attention méthodologique
+## 6) Quasi-doublons : point d’attention méthodologique
 
 Une analyse complémentaire a mis en évidence de nombreux **quasi-doublons** (images très similaires après comparaison perceptuelle), y compris après certaines transformations simples (`flip_h`, `flip_v`, `rot180`).
 
@@ -170,7 +194,7 @@ Bilan observé avec un seuil de similarité élevé :
 - `scripts/find_near_duplicates.py`
 - `data/processed/step1/near_duplicates.txt`
 
-## 6) Commandes utiles
+## 7) Commandes utiles
 
 Le `Makefile` fournit des raccourcis facultatifs vers les commandes Poetry.
 
@@ -191,7 +215,7 @@ poetry run python scripts/find_near_duplicates.py
 
 Toutes les commandes peuvent aussi être lancées avec `poetry run ...`.
 
-## 7) Config projet
+## 8) Config projet
 
 Le fichier `src/config.py` centralise :
 - les chemins (`data/`, `notebooks/`, `reports/`, `models/`, etc.)
@@ -204,10 +228,11 @@ Le fichier `src/config.py` centralise :
 
 Le fichier peut évoluer au fil du projet (paths des embeddings, pseudo-labels, etc.).
 
-## 8) Notes importantes pour le projet 7
+## 9) Notes importantes pour le projet 7
 
 - Séparer les données fortement labellisées et faiblement labellisées (pseudo-labels / clustering)
 - Sauvegarder les artefacts intermédiaires (embeddings, visualisations, résultats)
 - La seed de reproductibilité est définie dans `src/config.py`
 - Les doublons exacts entre sous-ensembles ont été détectés dès l'étape 1 et font l'objet d'une stratégie de suppression documentée dans ce README
 - Les quasi-doublons ont également été explorés ; ils constituent à ce stade un point d’attention méthodologique, sans suppression automatique appliquée
+- Les embeddings `ResNet18 avgpool` sont extraits à l'étape 2 et sauvegardés dans `data/processed/embeddings/` pour les étapes suivantes (clustering, classification)
