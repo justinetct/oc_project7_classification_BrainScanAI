@@ -1,8 +1,19 @@
 # Projet 7 — Classification d'images (OpenClassrooms)
 
-Structure de départ du projet : arborescence, Poetry, configuration centralisée, notebook de smoke test et commandes utiles.
+## Sommaire
 
-## Arborescence
+- [1) Mise en place du projet](#1-mise-en-place-du-projet)
+- [2) Smoke test (device + imports)](#2-smoke-test-device--imports)
+- [3) Notebook d'exploration des données](#3-notebook-dexploration-des-données)
+- [4) Doublons exacts et stratégie de suppression](#4-doublons-exacts-et-stratégie-de-suppression)
+- [5) Quasi-doublons : point d’attention méthodologique](#5-quasi-doublons--point-dattention-méthodologique)
+- [6) Commandes utiles](#6-commandes-utiles)
+- [7) Config projet](#7-config-projet)
+- [8) Notes importantes pour le projet 7](#8-notes-importantes-pour-le-projet-7)
+
+## 1) Mise en place du projet
+
+Structure de départ du projet : arborescence, Poetry, configuration centralisée, notebook de smoke test et commandes utiles.
 
 ```text
 .
@@ -37,8 +48,6 @@ Structure de départ du projet : arborescence, Poetry, configuration centralisé
 └── README.md
 ```
 
-## 1) Installation
-
 ```bash
 poetry env use python3.12
 poetry install
@@ -50,8 +59,6 @@ poetry env use /opt/homebrew/bin/python3.12
 poetry install
 ```
 
-## 2) Activer l'environnement
-
 ```bash
 poetry shell
 ```
@@ -61,7 +68,7 @@ Alternative sans shell :
 poetry run python -V
 ```
 
-## 3) Smoke test (device + imports)
+## 2) Smoke test (device + imports)
 
 Notebook :
 - Ouvrir `notebooks/00_smoke_test.ipynb`
@@ -86,20 +93,21 @@ Ce script écrit :
 - un fichier texte dans `logs/runs/<run_name>/notes.txt`
 - une figure de test dans `reports/figures/`
 
-## 4) Notebook d'exploration des données
+## 3) Notebook d'exploration des données
 
 Le notebook `notebooks/01_import_data.ipynb` couvre l'étape d'import et d'exploration initiale du dataset :
 - vérification de l'arborescence
 - inventaire des images
 - contrôle des formats, tailles et canaux
 - exploration visuelle par échantillons
-- contrôles qualité simples (images corrompues, doublons exacts, outliers)
+- contrôles qualité simples (images corrompues, doublons exacts, quasi-doublons, outliers)
 
 Exports utiles générés par le notebook :
 - `data/processed/step1/problem_files.csv` : liste consolidée des fichiers problématiques détectés
-- `data/processed/step1/unlabeled_files_to_remove.csv` : liste des fichiers non labellisés à supprimer selon la règle retenue
+- `data/processed/step1/unlabeled_files_to_remove.csv` : liste des fichiers non labellisés à supprimer selon la règle retenue pour les doublons exacts
+- `data/processed/step1/near_duplicates.txt` : résultats textuels de la détection des quasi-doublons
 
-## 5) Doublons exacts et stratégie de suppression
+## 4) Doublons exacts et stratégie de suppression
 
 L'exploration du dataset a mis en évidence des **doublons exacts** (fichiers avec le même hash SHA256).
 
@@ -137,6 +145,31 @@ Exports produits par ce script :
 - `reports/figures/duplicate_groups_size_2_part_*.png`
 - `reports/figures/duplicate_groups_size_3.png`
 
+## 5) Quasi-doublons : point d’attention méthodologique
+
+Une analyse complémentaire a mis en évidence de nombreux **quasi-doublons** (images très similaires après comparaison perceptuelle), y compris après certaines transformations simples (`flip_h`, `flip_v`, `rot180`).
+
+Bilan observé avec un seuil de similarité élevé :
+- `128` paires détectées
+- `213` images distinctes impliquées
+- `100` clusters de quasi-doublons
+- `113` images potentiellement redondantes si l’on conserve une seule image par cluster
+
+### Point de vigilance
+- la redondance visuelle du dataset est non négligeable
+- certains quasi-doublons concernent des croisements entre `avec_labels` et `sans_label`
+- cette structure peut potentiellement biaiser l’apprentissage ou rendre l’évaluation trop optimiste
+
+### Position retenue à ce stade
+- aucune suppression automatique n’est appliquée pour les quasi-doublons
+- les résultats sont conservés comme **signal de qualité des données** et comme **point d’attention méthodologique**
+- une décision de nettoyage éventuelle sera prise après discussion avec le mentor
+
+### Fichiers associés
+- `notebooks/00_near_duplicates_review.ipynb`
+- `scripts/find_near_duplicates.py`
+- `data/processed/step1/near_duplicates.txt`
+
 ## 6) Commandes utiles
 
 Le `Makefile` fournit des raccourcis facultatifs vers les commandes Poetry.
@@ -150,9 +183,10 @@ make format       # black src tests
 make smoke        # script de smoke test
 ```
 
-Exemple utile pour les doublons exacts :
+Exemples utiles pour les contrôles qualité :
 ```bash
 poetry run python scripts/find_duplicated_hashes.py
+poetry run python scripts/find_near_duplicates.py
 ```
 
 Toutes les commandes peuvent aussi être lancées avec `poetry run ...`.
@@ -176,3 +210,4 @@ Le fichier peut évoluer au fil du projet (paths des embeddings, pseudo-labels, 
 - Sauvegarder les artefacts intermédiaires (embeddings, visualisations, résultats)
 - La seed de reproductibilité est définie dans `src/config.py`
 - Les doublons exacts entre sous-ensembles ont été détectés dès l'étape 1 et font l'objet d'une stratégie de suppression documentée dans ce README
+- Les quasi-doublons ont également été explorés ; ils constituent à ce stade un point d’attention méthodologique, sans suppression automatique appliquée
