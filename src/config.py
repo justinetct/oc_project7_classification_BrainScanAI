@@ -26,6 +26,20 @@ LABELED_DIRNAME = "avec_labels"
 UNLABELED_DIRNAME = "sans_label"
 WEAK_LABELS_DIRNAME = "weakly_labeled"
 
+# Pour le prétraitement
+IMAGE_SIZE = 224
+IMAGENET_MEAN = [0.485, 0.456, 0.406]
+IMAGENET_STD  = [0.229, 0.224, 0.225]
+RANDOM_ROTATION_DEGREES = 15
+RANDOM_AFFINE_TRANSLATE = (0.05, 0.05)
+
+# Pour la déduplication/outliers
+MANUAL_EXCLUSIONS = {
+    "ca4c389b-8e9b-40d0-b149-1c81934ea251.jpg",  # image illisible
+}
+# Seuil éventuel pour détecter des images avec trop de fond noir
+NON_BLACK_RATIO_THRESHOLD = 0.4  # à ajuster si besoin
+
 
 # -----------------------------
 # Project paths (no absolute paths)
