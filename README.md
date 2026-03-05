@@ -129,7 +129,7 @@ Principaux éléments couverts :
 - vérification du rechargement depuis disque
 
 Sorties générées par le notebook :
-- `data/processed/embeddings/resnet18_avgpool.npy` : matrice d'embeddings `99 × 512` en `float32`
+- `data/processed/embeddings/resnet18_avgpool.npy` : matrice d'embeddings `95 × 512` en `float32`
 - `data/processed/embeddings/resnet18_metadata.csv` : métadonnées associées (`filename`, `label`, `label_idx`)
 
 ## 5) Doublons exacts et stratégie de suppression
@@ -170,30 +170,30 @@ Exports produits par ce script :
 - `reports/figures/duplicate_groups_size_2_part_*.png`
 - `reports/figures/duplicate_groups_size_3.png`
 
-## 6) Quasi-doublons : point d’attention méthodologique
+## 6) Quasi-doublons : détection et filtrage
 
 Une analyse complémentaire a mis en évidence de nombreux **quasi-doublons** (images très similaires après comparaison perceptuelle), y compris après certaines transformations simples (`flip_h`, `flip_v`, `rot180`).
 
-Bilan observé avec un seuil de similarité élevé :
-- `128` paires détectées
-- `213` images distinctes impliquées
-- `100` clusters de quasi-doublons
-- `113` images potentiellement redondantes si l’on conserve une seule image par cluster
+### Seuil retenu : 98.5 %
 
-### Point de vigilance
-- la redondance visuelle du dataset est non négligeable
-- certains quasi-doublons concernent des croisements entre `avec_labels` et `sans_label`
-- cette structure peut potentiellement biaiser l’apprentissage ou rendre l’évaluation trop optimiste
+Après revue visuelle des paires entre 98 % et 98.5 % (faux positifs identifiés), le seuil de suppression a été fixé à **98.5 %**.
 
-### Position retenue à ce stade
-- aucune suppression automatique n’est appliquée pour les quasi-doublons
-- les résultats sont conservés comme **signal de qualité des données** et comme **point d’attention méthodologique**
-- une décision de nettoyage éventuelle sera prise après discussion avec le mentor
+Bilan observé :
+- `110` paires détectées (≥ 98.5 %)
+- `188` images distinctes impliquées
+- `89` clusters de quasi-doublons
+- `99` images supprimées (1 gardée par cluster) : 95 non-label, 4 normal, 0 cancer
+
+### Stratégie de filtrage
+- les quasi-doublons identifiés sont exclus dans les notebooks **02** (embeddings labeled) et **03** (clustering + pseudo-labelling)
+- la liste des images à supprimer est exportée dans `data/processed/step1/near_duplicates_to_remove.csv`
+- dans chaque cluster, l’image **labellisée** est conservée en priorité
 
 ### Fichiers associés
-- `notebooks/00_near_duplicates_review.ipynb`
-- `scripts/find_near_duplicates.py`
-- `data/processed/step1/near_duplicates.txt`
+- `notebooks/00_near_duplicates_review.ipynb` : revue visuelle et export CSV
+- `scripts/find_near_duplicates.py` : détection pixel-à-pixel avec transformations
+- `data/processed/step1/near_duplicates.txt` : résultats bruts (toutes paires ≥ 95 %)
+- `data/processed/step1/near_duplicates_to_remove.csv` : 99 images à exclure
 
 ## 7) Commandes utiles
 
@@ -235,7 +235,7 @@ Le fichier peut évoluer au fil du projet (paths des embeddings, pseudo-labels, 
 - Sauvegarder les artefacts intermédiaires (embeddings, visualisations, résultats)
 - La seed de reproductibilité est définie dans `src/config.py`
 - Les doublons exacts entre sous-ensembles ont été détectés dès l'étape 1 et font l'objet d'une stratégie de suppression documentée dans ce README
-- Les quasi-doublons ont également été explorés ; ils constituent à ce stade un point d’attention méthodologique, sans suppression automatique appliquée
+- Les quasi-doublons (≥ 98.5 % de similarité) sont détectés au notebook 00 et filtrés dans les notebooks 02 et 03 (99 images exclues)
 - Les embeddings `ResNet18 avgpool` sont extraits à l'étape 2 et sauvegardés dans `data/processed/embeddings/` pour les étapes suivantes (clustering, classification)
 
 ## 10) Pseudo-labelling (étape 3)
@@ -244,7 +244,7 @@ Le notebook `notebooks/03_unsupervised_analysis.ipynb` inclut, après l'analyse 
 
 ### Pipeline
 
-1. Extraction des embeddings ResNet18 (`avgpool`, 512 dims) pour les 1 298 images non labellisées (après déduplication)
+1. Extraction des embeddings ResNet18 (`avgpool`, 512 dims) pour les 1 203 images non labellisées (après déduplication + filtrage quasi-doublons)
 2. Application du pipeline ajusté sur les données labellisées (jamais de re-fit) :
    - `StandardScaler.transform()` → `PCA(50).transform()` → `KMeans(k=2).predict()`
 3. Calcul des scores de confiance (ratio de distances aux centroïdes, borné [0.5, 1.0])
@@ -256,9 +256,9 @@ Les données **fortement labellisées** et **faiblement labellisées** (pseudo-l
 
 | Artefact | Chemin |
 |---|---|
-| Embeddings labeled | `data/processed/embeddings/resnet18_avgpool.npy` (99 × 512) |
+| Embeddings labeled | `data/processed/embeddings/resnet18_avgpool.npy` (95 × 512) |
 | Metadata labeled | `data/processed/embeddings/resnet18_metadata.csv` |
-| Embeddings unlabeled | `data/processed/embeddings/resnet18_avgpool_unlabeled.npy` (1298 × 512) |
+| Embeddings unlabeled | `data/processed/embeddings/resnet18_avgpool_unlabeled.npy` (1203 × 512) |
 | **Pseudo-labels** | **`data/processed/weak_labels/pseudo_labels.csv`** |
 | Manifeste labeled | `data/processed/weak_labels/strongly_labeled_manifest.csv` |
 
