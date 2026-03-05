@@ -11,6 +11,7 @@
 - [7) Commandes utiles](#7-commandes-utiles)
 - [8) Config projet](#8-config-projet)
 - [9) Notes importantes pour le projet 7](#9-notes-importantes-pour-le-projet-7)
+- [10) Pseudo-labelling (étape 3)](#10-pseudo-labelling-étape-3)
 
 ## 1) Mise en place du projet
 
@@ -236,3 +237,35 @@ Le fichier peut évoluer au fil du projet (paths des embeddings, pseudo-labels, 
 - Les doublons exacts entre sous-ensembles ont été détectés dès l'étape 1 et font l'objet d'une stratégie de suppression documentée dans ce README
 - Les quasi-doublons ont également été explorés ; ils constituent à ce stade un point d’attention méthodologique, sans suppression automatique appliquée
 - Les embeddings `ResNet18 avgpool` sont extraits à l'étape 2 et sauvegardés dans `data/processed/embeddings/` pour les étapes suivantes (clustering, classification)
+
+## 10) Pseudo-labelling (étape 3)
+
+Le notebook `notebooks/03_unsupervised_analysis.ipynb` inclut, après l'analyse non supervisée, une section de **pseudo-labelling** des images non labellisées.
+
+### Pipeline
+
+1. Extraction des embeddings ResNet18 (`avgpool`, 512 dims) pour les 1 298 images non labellisées (après déduplication)
+2. Application du pipeline ajusté sur les données labellisées (jamais de re-fit) :
+   - `StandardScaler.transform()` → `PCA(50).transform()` → `KMeans(k=2).predict()`
+3. Calcul des scores de confiance (ratio de distances aux centroïdes, borné [0.5, 1.0])
+4. Sauvegarde des pseudo-labels dans `data/processed/weak_labels/`
+
+### Séparation stricte labeled / weakly_labeled
+
+Les données **fortement labellisées** et **faiblement labellisées** (pseudo-labels) sont toujours maintenues séparées :
+
+| Artefact | Chemin |
+|---|---|
+| Embeddings labeled | `data/processed/embeddings/resnet18_avgpool.npy` (99 × 512) |
+| Metadata labeled | `data/processed/embeddings/resnet18_metadata.csv` |
+| Embeddings unlabeled | `data/processed/embeddings/resnet18_avgpool_unlabeled.npy` (1298 × 512) |
+| **Pseudo-labels** | **`data/processed/weak_labels/pseudo_labels.csv`** |
+| Manifeste labeled | `data/processed/weak_labels/strongly_labeled_manifest.csv` |
+
+### Garde-fous de non-contamination
+
+Des assertions dans le notebook vérifient systématiquement :
+1. **0 fichier en commun** entre les sets labeled et pseudo-labeled
+2. **Chemins de sortie distincts** pour chaque artefact
+3. **Embeddings labellisés intacts** après l'opération (vérification `np.allclose`)
+4. **Cohérence des tailles** : labeled + pseudo = total attendu
