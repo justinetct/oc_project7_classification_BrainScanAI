@@ -12,6 +12,7 @@
 - [8) Config projet](#8-config-projet)
 - [9) Notes importantes pour le projet 7](#9-notes-importantes-pour-le-projet-7)
 - [10) Pseudo-labelling (étape 3)](#10-pseudo-labelling-étape-3)
+- [11) Baseline supervisée (étape 4)](#11-baseline-supervisée-étape-4)
 
 ## 1) Mise en place du projet
 
@@ -30,7 +31,9 @@ Structure de départ du projet : arborescence, Poetry, configuration centralisé
 │   ├── 00_smoke_test.ipynb
 │   ├── 00_near_duplicates_review.ipynb
 │   ├── 01_import_data.ipynb
-│   └── 02_preprocessing_and_feature_extraction.ipynb
+│   ├── 02_preprocessing_and_feature_extraction.ipynb
+│   ├── 03_unsupervised_analysis.ipynb
+│   └── 04_semi_supervised_method.ipynb
 ├── reports/
 │   └── figures/
 ├── scripts/
@@ -269,3 +272,37 @@ Des assertions dans le notebook vérifient systématiquement :
 2. **Chemins de sortie distincts** pour chaque artefact
 3. **Embeddings labellisés intacts** après l'opération (vérification `np.allclose`)
 4. **Cohérence des tailles** : labeled + pseudo = total attendu
+
+## 11) Baseline supervisée (étape 4)
+
+Le notebook `notebooks/04_semi_supervised_method.ipynb` construit une **baseline supervisée pure** entraînée uniquement sur les images fortement labellisées, servant de référence pour la comparaison avec le semi-supervisé.
+
+### Pipeline
+
+1. Chargement des images labellisées (exclusion des doublons + quasi-doublons)
+2. Split stratifié train (70%) / val (15%) / test (15%)
+3. Phase 1 : fine-tune du head de classification (backbone ResNet18 gelé, lr=1e-3)
+4. Phase 2 : dégel partiel de `layer4` + fine-tune à lr réduit (1e-4)
+5. Évaluation sur le jeu de test : F1 weighted, accuracy, ROC-AUC, confusion matrix
+6. Logging MLflow + sauvegarde modèle et courbes d'apprentissage
+
+### Gestion du déséquilibre
+
+- `WeightedRandomSampler` pour équilibrer les classes dans le train loader
+- Métrique principale : F1 weighted (adaptée au déséquilibre)
+
+### Artefacts
+
+| Artefact | Chemin |
+|---|---|
+| Modèle (best) | `models/baseline_best.pt` |
+| Courbes d'apprentissage | `reports/figures/baseline_learning_curves.png` |
+| Confusion matrix | `reports/figures/baseline_confusion_matrix.png` |
+| Splits | `data/processed/splits/{train,val,test}.csv` |
+
+### Definition of Done
+
+- Score baseline (F1, ROC-AUC) sur le jeu de test
+- Confusion matrix
+- Modèle sauvegardé + courbes d'apprentissage
+- Run MLflow loggé
