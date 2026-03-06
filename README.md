@@ -13,6 +13,7 @@
 - [9) Notes importantes pour le projet 7](#9-notes-importantes-pour-le-projet-7)
 - [10) Pseudo-labelling (étape 3)](#10-pseudo-labelling-étape-3)
 - [11) Baseline supervisée (étape 4)](#11-baseline-supervisée-étape-4)
+- [12) Semi-supervisé (étape 4)](#12-semi-supervisé-étape-4)
 
 ## 1) Mise en place du projet
 
@@ -306,3 +307,38 @@ Le notebook `notebooks/04_semi_supervised_method.ipynb` construit une **baseline
 - Confusion matrix
 - Modèle sauvegardé + courbes d'apprentissage
 - Run MLflow loggé
+
+## 12) Semi-supervisé (étape 4)
+
+Le même notebook `notebooks/04_semi_supervised_method.ipynb` inclut (partie 2) une approche **semi-supervisée** : pré-entraînement sur les pseudo-labels puis fine-tune sur les labels forts.
+
+### Pipeline
+
+1. Chargement des 1 203 pseudo-labels + assertions de non-contamination (0 overlap avec train/val/test)
+2. Pré-entraînement sur weak labels (backbone gelé, lr=1e-3, `label_smoothing=0.1`)
+3. Fine-tune head sur labels forts (backbone gelé, lr=1e-3)
+4. Dégel `layer4` + fine-tune (lr=1e-4)
+5. Évaluation sur le même test set (15 images)
+6. Comparaison avec la baseline supervisée
+
+### Résultats comparés
+
+| Métrique | Baseline | Semi-supervisé | Delta |
+|---|---|---|---|
+| Train F1 (last epoch) | 0.940 | 0.955 | +0.015 |
+| Test F1 (weighted) | **0.933** | 0.866 | -0.067 |
+| Test ROC-AUC | **1.000** | **1.000** | 0.000 |
+| Test Accuracy | **0.933** | 0.867 | -0.067 |
+
+**Conclusion** : le pré-entraînement sur les pseudo-labels n'apporte pas de gain sur ce dataset (-6.7 pts F1). Les scores train sont comparables — la différence se situe en généralisation. Causes probables : qualité limitée des pseudo-labels (confiance ~0.58), bruit résiduel malgré le label smoothing.
+
+### Artefacts
+
+| Artefact | Chemin |
+|---|---|
+| Modèle pré-entraîné | `models/semi_pretrained.pt` |
+| Modèle semi (best) | `models/semi_best.pt` |
+| Courbes semi | `reports/figures/semi_learning_curves.png` |
+| Confusion semi | `reports/figures/semi_confusion_matrix.png` |
+| Comparaison matrices | `reports/figures/comparison_confusion_matrices.png` |
+| MLflow run | `semi_supervised` |
