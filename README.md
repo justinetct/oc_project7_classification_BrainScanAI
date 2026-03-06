@@ -14,6 +14,7 @@
 - [10) Pseudo-labelling (étape 3)](#10-pseudo-labelling-étape-3)
 - [11) Baseline supervisée (étape 4)](#11-baseline-supervisée-étape-4)
 - [12) Semi-supervisé (étape 4)](#12-semi-supervisé-étape-4)
+- [13) Tuning hyperparamètres & comparaison finale (étape 4)](#13-tuning-hyperparamètres--comparaison-finale-étape-4)
 
 ## 1) Mise en place du projet
 
@@ -342,3 +343,52 @@ Le même notebook `notebooks/04_semi_supervised_method.ipynb` inclut (partie 2) 
 | Confusion semi | `reports/figures/semi_confusion_matrix.png` |
 | Comparaison matrices | `reports/figures/comparison_confusion_matrices.png` |
 | MLflow run | `semi_supervised` |
+
+## 13) Tuning hyperparamètres & comparaison finale (étape 4)
+
+Le notebook 04 inclut (partie 3) un **tuning léger** d'hyperparamètres : 8 configurations testées (4 baseline + 4 semi-supervisé) pour vérifier la robustesse des conclusions.
+
+### Configurations testées
+
+| Config | Stratégie | Description |
+|---|---|---|
+| `base_default` | baseline | Config de référence |
+| `base_no_unfreeze` | baseline | Head seul, sans dégel layer4 |
+| `base_bs16` | baseline | Batch size 16 |
+| `base_dropout05` | baseline | Dropout 0.5 |
+| `semi_default` | semi | Config de référence |
+| `semi_high_conf` | semi | Pseudo-labels haute confiance (≥ 0.65) |
+| `semi_ls02` | semi | Label smoothing 0.2 |
+| `semi_no_ls` | semi | Sans label smoothing |
+
+### Résultats (triés par F1 test)
+
+| Config | F1 test | AUC | FN | FP |
+|---|---|---|---|---|
+| `semi_ls02` | **0.933** | 1.000 | 1 | 0 |
+| `base_default` | **0.933** | 1.000 | 0 | 1 |
+| `base_dropout05` | **0.933** | 1.000 | 0 | 1 |
+| `semi_default` | 0.866 | 1.000 | 2 | 0 |
+| `base_bs16` | 0.866 | 0.929 | 2 | 0 |
+| `semi_no_ls` | 0.866 | 1.000 | 2 | 0 |
+| `base_no_unfreeze` | 0.733 | 0.929 | 2 | 2 |
+| `semi_high_conf` | 0.667 | 0.786 | 3 | 2 |
+
+### Décision finale
+
+Les F1 sont quasi-identiques entre `semi_ls02` (0.9333) et `base_default` (0.9327). Cependant :
+- La baseline a **0 FN** (aucun cancer raté) vs 1 FN pour le semi
+- Le dégel de layer4 est indispensable (sans = -20 pts F1)
+- Le filtrage par haute confiance dégrade fortement les résultats
+- Sur 15 images test, 1 erreur = ~6.7 pts F1 → conclusions fragiles
+
+**Verdict** : les deux approches sont comparables. En contexte médical, la baseline (0 FN) est préférable.
+
+### Artefacts
+
+| Artefact | Chemin |
+|---|---|
+| Barplot F1 | `reports/figures/hyperparams_comparison_f1.png` |
+| Top 3 confusion matrices | `reports/figures/hyperparams_top3_confusion.png` |
+| Tableau CSV | `reports/figures/hyperparams_comparison.csv` |
+| MLflow run | `hyperparams_comparison` |
