@@ -15,6 +15,7 @@
 - [11) Baseline supervisée (étape 4)](#11-baseline-supervisée-étape-4)
 - [12) Semi-supervisé (étape 4)](#12-semi-supervisé-étape-4)
 - [13) Tuning hyperparamètres & comparaison finale (étape 4)](#13-tuning-hyperparamètres--comparaison-finale-étape-4)
+- [14) Évaluation multi-seeds (étape 4)](#14-évaluation-multi-seeds-étape-4)
 
 ## 1) Mise en place du projet
 
@@ -392,3 +393,35 @@ Les F1 sont quasi-identiques entre `semi_ls02` (0.9333) et `base_default` (0.932
 | Top 3 confusion matrices | `reports/figures/hyperparams_top3_confusion.png` |
 | Tableau CSV | `reports/figures/hyperparams_comparison.csv` |
 | MLflow run | `hyperparams_comparison` |
+
+## 14) Évaluation multi-seeds (étape 4)
+
+Évaluation robuste sur **5 seeds** (splits différents) pour vérifier la stabilité des conclusions.
+
+### Protocole
+
+- Seeds : `[0, 1, 2, 3, 4]` — chaque seed produit un split train/val/test différent
+- 2 runs par seed : baseline (supervisé pur) + semi-supervisé (label_smoothing=0.2)
+- Garde-fous anti data leakage : assert 0 overlap pseudo ∩ {train, val, test} pour chaque seed
+- 10 runs MLflow avec tag `multiseed=true`
+
+### Résultats agrégés (moyenne ± std)
+
+| Métrique | Baseline | Semi-supervisé |
+|---|---|---|
+| F1 test | **0.919 ± 0.088** | 0.919 ± 0.111 |
+| ROC-AUC | **0.975 ± 0.030** | 0.950 ± 0.050 |
+| Recall cancer | 0.900 ± 0.105 | 0.900 ± 0.163 |
+| FN moyen | **0.8 ± 0.8** | 0.8 ± 1.3 |
+
+### Conclusion
+
+F1 et FN moyens identiques sur 5 seeds. La baseline a une **variance plus faible** (plus stable) et une **AUC légèrement meilleure**. Par prudence médicale, la **baseline supervisée pure reste le choix par défaut**.
+
+### Artefacts
+
+| Artefact | Chemin |
+|---|---|
+| Tableau CSV multi-seeds | `reports/figures/multiseed_results.csv` |
+| Confusion matrices (10) | `reports/figures/multiseed_*_cm.png` |
+| MLflow runs | 10 runs individuels + `multiseed_summary` |
