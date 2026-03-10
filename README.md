@@ -114,8 +114,8 @@ Le notebook `notebooks/01_import_data.ipynb` couvre l'étape d'import et d'explo
 - contrôles qualité simples (images corrompues, doublons exacts, quasi-doublons, outliers)
 
 Exports utiles générés par le notebook :
-- `data/processed/step1/problem_files.csv` : liste consolidée des fichiers problématiques détectés
-- `data/processed/step1/unlabeled_files_to_remove.csv` : liste des fichiers non labellisés à supprimer selon la règle retenue pour les doublons exacts
+- `data/processed/step1/problem_files.csv` : source interne de référence pour les exclusions décidées à l'étape 1 (`a_supprimer=True`)
+- `data/processed/step1/duplicate_files_to_remove.csv` : export d'audit des doublons exacts
 - `data/processed/step1/near_duplicates.txt` : résultats textuels de la détection des quasi-doublons
 
 ## 4) Notebook de preprocessing et extraction de features
@@ -160,7 +160,8 @@ Bilan observé à l'étape 1 :
 - les doublons ne sont pas supprimés automatiquement dans le notebook ; une liste dédiée est exportée pour traçabilité
 
 ### Export associé
-- `data/processed/step1/unlabeled_files_to_remove.csv` : liste des fichiers non labellisés à supprimer selon la règle retenue
+- `data/processed/step1/problem_files.csv` : exclusions internes retenues pour le pipeline (`97` fichiers uniques : `96` sans label, `1` normal)
+- `data/processed/step1/duplicate_files_to_remove.csv` : export d'audit des doublons exacts (`96` suppressions)
 
 ### Script dédié
 
@@ -200,6 +201,15 @@ Bilan observé :
 - `scripts/find_near_duplicates.py` : détection pixel-à-pixel avec transformations
 - `data/processed/step1/near_duplicates.txt` : résultats bruts (toutes paires ≥ 95 %)
 - `data/processed/step1/near_duplicates_to_remove.csv` : 99 images à exclure
+
+### Bilan de nettoyage retenu pour la suite
+
+- exclusions internes via `problem_files.csv` : `97` fichiers uniques (`96` sans label, `1` normal, `0` cancer)
+- quasi-doublons externes via `near_duplicates_to_remove.csv` : `99` fichiers (`95` sans label, `4` normal, `0` cancer)
+- images supprimées au total après union : `196`
+- dataset final : `1310 / 1506`
+- `sans_label` : `1215 / 1406`
+- avec labels : `95 / 100` (`50` cancer, `45` normal)
 
 ## 7) Commandes utiles
 
@@ -250,7 +260,7 @@ Le notebook `notebooks/03_unsupervised_analysis.ipynb` inclut, après l'analyse 
 
 ### Pipeline
 
-1. Extraction des embeddings ResNet18 (`avgpool`, 512 dims) pour les 1 203 images non labellisées (après déduplication + filtrage quasi-doublons)
+1. Extraction des embeddings ResNet18 (`avgpool`, 512 dims) pour les `1 215` images non labellisées conservées après application de `problem_files.csv` + `near_duplicates_to_remove.csv`
 2. Application du pipeline ajusté sur les données labellisées (jamais de re-fit) :
    - `StandardScaler.transform()` → `PCA(50).transform()` → `KMeans(k=2).predict()`
 3. Calcul des scores de confiance (ratio de distances aux centroïdes, borné [0.5, 1.0])
@@ -264,7 +274,7 @@ Les données **fortement labellisées** et **faiblement labellisées** (pseudo-l
 |---|---|
 | Embeddings labeled | `data/processed/embeddings/resnet18_avgpool.npy` (95 × 512) |
 | Metadata labeled | `data/processed/embeddings/resnet18_metadata.csv` |
-| Embeddings unlabeled | `data/processed/embeddings/resnet18_avgpool_unlabeled.npy` (1203 × 512) |
+| Embeddings unlabeled | `data/processed/embeddings/resnet18_avgpool_unlabeled.npy` (1215 × 512) |
 | **Pseudo-labels** | **`data/processed/weak_labels/pseudo_labels.csv`** |
 | Manifeste labeled | `data/processed/weak_labels/strongly_labeled_manifest.csv` |
 
@@ -316,7 +326,7 @@ Le même notebook `notebooks/04_semi_supervised_method.ipynb` inclut (partie 2) 
 
 ### Pipeline
 
-1. Chargement des 1 203 pseudo-labels + assertions de non-contamination (0 overlap avec train/val/test)
+1. Chargement des `1 215` pseudo-labels + assertions de non-contamination (0 overlap avec train/val/test)
 2. Pré-entraînement sur weak labels (backbone gelé, lr=1e-3, `label_smoothing=0.1`)
 3. Fine-tune head sur labels forts (backbone gelé, lr=1e-3)
 4. Dégel `layer4` + fine-tune (lr=1e-4)
@@ -327,12 +337,12 @@ Le même notebook `notebooks/04_semi_supervised_method.ipynb` inclut (partie 2) 
 
 | Métrique | Baseline | Semi-supervisé | Delta |
 |---|---|---|---|
-| Train F1 (last epoch) | 0.940 | 0.955 | +0.015 |
-| Test F1 (weighted) | **0.933** | 0.866 | -0.067 |
-| Test ROC-AUC | **1.000** | **1.000** | 0.000 |
-| Test Accuracy | **0.933** | 0.867 | -0.067 |
+| Train F1 (last epoch) | 0.924 | **0.985** | +0.060 |
+| Test F1 (weighted) | 0.635 | **0.867** | +0.232 |
+| Test ROC-AUC | 0.911 | **0.964** | +0.054 |
+| Test Accuracy | 0.667 | **0.867** | +0.200 |
 
-**Conclusion** : le pré-entraînement sur les pseudo-labels n'apporte pas de gain sur ce dataset (-6.7 pts F1). Les scores train sont comparables — la différence se situe en généralisation. Causes probables : qualité limitée des pseudo-labels (confiance ~0.58), bruit résiduel malgré le label smoothing.
+**Conclusion** : sur le run principal par défaut (`seed=42`), le semi-supervisé fait mieux que la baseline brute. En revanche, ce signal ne suffit pas à conclure, car le tuning montre ensuite qu'une baseline légèrement ajustée reprend l'avantage. Il faut donc lire cette partie comme un point de départ, pas comme le verdict final.
 
 ### Artefacts
 
@@ -366,24 +376,24 @@ Le notebook 04 inclut (partie 3) un **tuning léger** d'hyperparamètres : 8 con
 
 | Config | F1 test | AUC | FN | FP |
 |---|---|---|---|---|
-| `semi_ls02` | **0.933** | 1.000 | 1 | 0 |
-| `base_default` | **0.933** | 1.000 | 0 | 1 |
-| `base_dropout05` | **0.933** | 1.000 | 0 | 1 |
-| `semi_default` | 0.866 | 1.000 | 2 | 0 |
-| `base_bs16` | 0.866 | 0.929 | 2 | 0 |
-| `semi_no_ls` | 0.866 | 1.000 | 2 | 0 |
-| `base_no_unfreeze` | 0.733 | 0.929 | 2 | 2 |
-| `semi_high_conf` | 0.667 | 0.786 | 3 | 2 |
+| `base_dropout05` | **0.933** | 0.964 | 0 | 1 |
+| `semi_default` | 0.867 | 0.964 | 1 | 1 |
+| `semi_ls02` | 0.867 | 0.964 | 1 | 1 |
+| `semi_no_ls` | 0.800 | 0.946 | 2 | 1 |
+| `semi_high_conf` | 0.798 | 0.911 | 1 | 2 |
+| `base_bs16` | 0.789 | 0.893 | 0 | 3 |
+| `base_default` | 0.635 | 0.911 | 5 | 0 |
+| `base_no_unfreeze` | 0.635 | 0.911 | 5 | 0 |
 
 ### Décision finale
 
-Les F1 sont quasi-identiques entre `semi_ls02` (0.9333) et `base_default` (0.9327). Cependant :
-- La baseline a **0 FN** (aucun cancer raté) vs 1 FN pour le semi
-- Le dégel de layer4 est indispensable (sans = -20 pts F1)
-- Le filtrage par haute confiance dégrade fortement les résultats
-- Sur 15 images test, 1 erreur = ~6.7 pts F1 → conclusions fragiles
+Sur le split principal, le semi-supervisé par défaut fait mieux que la baseline brute, mais la meilleure configuration globale reste une **baseline supervisée ajustée** :
+- `base_dropout05` atteint `F1=0.9327`, avec `0 FN` et `1 FP` ;
+- les meilleures variantes semi plafonnent à `F1=0.8667`, avec `1 FN` et `1 FP` ;
+- le filtrage haute confiance dégrade fortement les résultats ;
+- sur 15 images test, une seule erreur change fortement les métriques, donc il faut rester prudent.
 
-**Verdict** : les deux approches sont comparables. En contexte médical, la baseline (0 FN) est préférable.
+**Verdict** : le tuning ne confirme pas un avantage du semi-supervisé. À ce stade, la baseline supervisée reste la meilleure référence.
 
 ### Artefacts
 
@@ -409,14 +419,14 @@ Les F1 sont quasi-identiques entre `semi_ls02` (0.9333) et `base_default` (0.932
 
 | Métrique | Baseline | Semi-supervisé |
 |---|---|---|
-| F1 test | **0.919 ± 0.088** | 0.919 ± 0.111 |
-| ROC-AUC | **0.975 ± 0.030** | 0.950 ± 0.050 |
-| Recall cancer | 0.900 ± 0.105 | 0.900 ± 0.163 |
-| FN moyen | **0.8 ± 0.8** | 0.8 ± 1.3 |
+| F1 test | **0.907 ± 0.076** | 0.862 ± 0.130 |
+| ROC-AUC | **0.979 ± 0.020** | 0.932 ± 0.064 |
+| Recall cancer | **0.900 ± 0.105** | 0.750 ± 0.234 |
+| FN moyen | **0.8 ± 0.8** | 2.0 ± 1.9 |
 
 ### Conclusion
 
-F1 et FN moyens identiques sur 5 seeds. La baseline a une **variance plus faible** (plus stable) et une **AUC légèrement meilleure**. Par prudence médicale, la **baseline supervisée pure reste le choix par défaut**.
+Le signal robuste reste clair : sur **5 seeds**, le semi-supervisé rate davantage de cancers en moyenne et obtient une F1 plus faible. Le worst-case est aussi moins bon (`4 FN` pour le semi contre `2 FN` max pour la baseline). Par prudence médicale, la **baseline supervisée pure reste le choix par défaut**.
 
 ### Artefacts
 
