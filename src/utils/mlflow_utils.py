@@ -13,7 +13,7 @@ Environment variables
 ---------------------
 MLFLOW_TRACKING_URI:
     Recommended way to configure the remote tracking server URI.
-    Example: http://192.168.1.81:5001
+    Example: http://192.168.0.0:5001
 MLFLOW_REMOTE_ENABLED:
     If set to one of {"0", "false", "no", "off"}, remote tracking is disabled.
     In that case, the module uses a local file-based MLflow store.
