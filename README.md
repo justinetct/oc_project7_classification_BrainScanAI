@@ -1,25 +1,39 @@
-# Projet 7 — Classification d'images (OpenClassrooms)
+# Projet 7 — BrainScanAI : classification d’IRM cérébrales
 
 ## Sommaire
 
 - [1) Mise en place du projet](#1-mise-en-place-du-projet)
-- [2) Smoke test (device + imports)](#2-smoke-test-device--imports)
+- [2) Vérification rapide (device + imports)](#2-vérification-rapide-device--imports)
 - [3) Notebook d'exploration des données](#3-notebook-dexploration-des-données)
-- [4) Notebook de preprocessing et extraction de features](#4-notebook-de-preprocessing-et-extraction-de-features)
+- [4) Notebook de prétraitement et extraction d'embeddings](#4-notebook-de-prétraitement-et-extraction-dembeddings)
 - [5) Doublons exacts et stratégie de suppression](#5-doublons-exacts-et-stratégie-de-suppression)
 - [6) Quasi-doublons : point d’attention méthodologique](#6-quasi-doublons--point-dattention-méthodologique)
 - [7) Commandes utiles](#7-commandes-utiles)
 - [8) Config projet](#8-config-projet)
-- [9) Notes importantes pour le projet 7](#9-notes-importantes-pour-le-projet-7)
-- [10) Pseudo-labelling (étape 3)](#10-pseudo-labelling-étape-3)
-- [11) Baseline supervisée (étape 4)](#11-baseline-supervisée-étape-4)
-- [12) Semi-supervisé (étape 4)](#12-semi-supervisé-étape-4)
-- [13) Tuning hyperparamètres & comparaison finale (étape 4)](#13-tuning-hyperparamètres--comparaison-finale-étape-4)
-- [14) Évaluation multi-seeds (étape 4)](#14-évaluation-multi-seeds-étape-4)
+- [9) Pseudo-labellisation (étape 3)](#9-pseudo-labellisation-étape-3)
+- [10) Référence supervisée (étape 4)](#10-référence-supervisée-étape-4)
+- [11) Approche semi-supervisée (étape 4)](#11-approche-semi-supervisée-étape-4)
+- [12) Réglages simples et comparaison finale (étape 4)](#12-réglages-simples-et-comparaison-finale-étape-4)
+- [13) Évaluation multi-seeds (étape 4)](#13-évaluation-multi-seeds-étape-4)
+
+## Notebooks
+
+- `00_smoke_test.ipynb` : vérifie l’environnement, les imports et le device
+- `00_near_duplicates_review.ipynb` : revue visuelle des quasi-doublons détectés
+- `01_import_data.ipynb` : import, exploration initiale et nettoyage (à exécuter après `00_near_duplicates_review.ipynb`)
+- `02_preprocessing_and_feature_extraction.ipynb` : prétraitement des images et extraction des embeddings
+- `03_unsupervised_analysis.ipynb` : analyse non supervisée et pseudo-labellisation
+- `04_semi_supervised_method.ipynb` : référence supervisée, semi-supervisé, variantes et comparaison
+- `05_error_analysis_best_models.ipynb` : analyse qualitative des erreurs des meilleurs modèles
+- `06_error_patterns_multiseed.ipynb` : motifs d’erreurs sur plusieurs seeds
+
+**Ordre conseillé pour l’étape 1**
+
+Exécuter d’abord `00_near_duplicates_review.ipynb`, puis `01_import_data.ipynb`, afin que les quasi-doublons validés soient bien pris en compte dans le nettoyage.
 
 ## 1) Mise en place du projet
 
-Structure de départ du projet : arborescence, Poetry, configuration centralisée, notebook de smoke test et commandes utiles.
+Structure de départ du projet : arborescence, Poetry, configuration centralisée, notebook de vérification rapide et commandes utiles.
 
 ```text
 .
@@ -36,7 +50,9 @@ Structure de départ du projet : arborescence, Poetry, configuration centralisé
 │   ├── 01_import_data.ipynb
 │   ├── 02_preprocessing_and_feature_extraction.ipynb
 │   ├── 03_unsupervised_analysis.ipynb
-│   └── 04_semi_supervised_method.ipynb
+│   ├── 04_semi_supervised_method.ipynb
+│   ├── 05_error_analysis_best_models.ipynb
+│   └── 06_error_patterns_multiseed.ipynb
 ├── reports/
 │   └── figures/
 ├── scripts/
@@ -64,22 +80,7 @@ poetry env use python3.12
 poetry install
 ```
 
-Si nécessaire (macOS/Homebrew) :
-```bash
-poetry env use /opt/homebrew/bin/python3.12
-poetry install
-```
-
-```bash
-poetry shell
-```
-
-Alternative sans shell :
-```bash
-poetry run python -V
-```
-
-## 2) Smoke test (device + imports)
+## 2) Vérification rapide (device + imports)
 
 Notebook :
 - Ouvrir `notebooks/00_smoke_test.ipynb`
@@ -106,7 +107,7 @@ Ce script écrit :
 
 ## 3) Notebook d'exploration des données
 
-Le notebook `notebooks/01_import_data.ipynb` couvre l'étape d'import et d'exploration initiale du dataset :
+Le notebook `notebooks/01_import_data.ipynb` couvre l'étape d'import et d'exploration initiale du jeu de données :
 - vérification de l'arborescence
 - inventaire des images
 - contrôle des formats, tailles et canaux
@@ -116,11 +117,15 @@ Le notebook `notebooks/01_import_data.ipynb` couvre l'étape d'import et d'explo
 Exports utiles générés par le notebook :
 - `data/processed/step1/problem_files.csv` : source interne de référence pour les exclusions décidées à l'étape 1 (`a_supprimer=True`)
 - `data/processed/step1/duplicate_files_to_remove.csv` : export d'audit des doublons exacts
-- `data/processed/step1/near_duplicates.txt` : résultats textuels de la détection des quasi-doublons
 
-## 4) Notebook de preprocessing et extraction de features
+> **Note**
+> 
+> Le notebook `01_import_data.ipynb` suppose que la revue des quasi-doublons a déjà été faite.
+> Il faut donc exécuter `00_near_duplicates_review.ipynb` avant `01_import_data.ipynb` afin de générer le fichier `data/processed/step1/near_duplicates_to_remove.csv`.
 
-Le notebook `notebooks/02_preprocessing_and_feature_extraction.ipynb` couvre l'étape 2 du projet : préparation des images et extraction d'embeddings avec un backbone pré-entraîné.
+## 4) Notebook de prétraitement et extraction d'embeddings
+
+Le notebook `notebooks/02_preprocessing_and_feature_extraction.ipynb` couvre l'étape 2 du projet : préparation des images et extraction d'embeddings avec un modèle pré-entraîné.
 
 Principaux éléments couverts :
 - définition de deux pipelines de transformation (`eval_transforms` et `train_transforms`)
@@ -129,7 +134,7 @@ Principaux éléments couverts :
 - normalisation avec les statistiques `ImageNet`
 - augmentations légères pour l'entraînement (`RandomRotation`, `RandomAffine`)
 - création d'un `Dataset` PyTorch et d'un `DataLoader`
-- extraction des embeddings via un hook sur la couche `avgpool` de `ResNet18`
+- extraction des embeddings à partir de la couche `avgpool` de `ResNet18`
 - contrôles d'exploitabilité des embeddings (shape, dtype, absence de `NaN` / `Inf`, stats descriptives)
 - sauvegarde des embeddings et des métadonnées associées
 - vérification du rechargement depuis disque
@@ -189,25 +194,25 @@ Bilan observé :
 - `110` paires détectées (≥ 98.5 %)
 - `188` images distinctes impliquées
 - `89` clusters de quasi-doublons
-- `99` images supprimées (1 gardée par cluster) : 95 non-label, 4 normal, 0 cancer
+- `99` images supprimées (1 gardée par cluster) : 95 sans label, 4 normal, 0 cancer
 
 ### Stratégie de filtrage
-- les quasi-doublons identifiés sont exclus dans les notebooks **02** (embeddings labeled) et **03** (clustering + pseudo-labelling)
+- les quasi-doublons identifiés sont exclus dans les notebooks **02** (embeddings labellisés) et **03** (clustering + pseudo-labellisation)
 - la liste des images à supprimer est exportée dans `data/processed/step1/near_duplicates_to_remove.csv`
 - dans chaque cluster, l’image **labellisée** est conservée en priorité
 
 ### Fichiers associés
 - `notebooks/00_near_duplicates_review.ipynb` : revue visuelle et export CSV
 - `scripts/find_near_duplicates.py` : détection pixel-à-pixel avec transformations
-- `data/processed/step1/near_duplicates.txt` : résultats bruts (toutes paires ≥ 95 %)
-- `data/processed/step1/near_duplicates_to_remove.csv` : 99 images à exclure
+- `data/processed/step1/near_duplicates_to_remove.csv` : 99 images à exclure (export principal utilisé dans le pipeline)
+- `data/processed/step1/near_duplicates.txt` : résultats bruts (toutes paires ≥ 95 %, générés par le notebook de revue)
 
 ### Bilan de nettoyage retenu pour la suite
 
 - exclusions internes via `problem_files.csv` : `97` fichiers uniques (`96` sans label, `1` normal, `0` cancer)
 - quasi-doublons externes via `near_duplicates_to_remove.csv` : `99` fichiers (`95` sans label, `4` normal, `0` cancer)
 - images supprimées au total après union : `196`
-- dataset final : `1310 / 1506`
+- jeu de données final : `1310 / 1506`
 - `sans_label` : `1215 / 1406`
 - avec labels : `95 / 100` (`50` cancer, `45` normal)
 
@@ -239,24 +244,15 @@ Le fichier `src/config.py` centralise :
 - les chemins dédiés aux données labellisées et non labellisées
 - les répertoires de logs / runs
 - la seed
-- les paramètres image (taille, batch size, workers)
+- les paramètres image (taille, taille de lot, workers)
 - le choix du device (`cpu`, `cuda`, `mps`)
 - quelques helpers (création des dossiers, seed, résumé de config)
 
-Le fichier peut évoluer au fil du projet (paths des embeddings, pseudo-labels, etc.).
+Le fichier peut évoluer au fil du projet (chemins des embeddings, pseudo-labels, etc.).
 
-## 9) Notes importantes pour le projet 7
+## 9) Pseudo-labellisation (étape 3)
 
-- Séparer les données fortement labellisées et faiblement labellisées (pseudo-labels / clustering)
-- Sauvegarder les artefacts intermédiaires (embeddings, visualisations, résultats)
-- La seed de reproductibilité est définie dans `src/config.py`
-- Les doublons exacts entre sous-ensembles ont été détectés dès l'étape 1 et font l'objet d'une stratégie de suppression documentée dans ce README
-- Les quasi-doublons (≥ 98.5 % de similarité) sont détectés au notebook 00 et filtrés dans les notebooks 02 et 03 (99 images exclues)
-- Les embeddings `ResNet18 avgpool` sont extraits à l'étape 2 et sauvegardés dans `data/processed/embeddings/` pour les étapes suivantes (clustering, classification)
-
-## 10) Pseudo-labelling (étape 3)
-
-Le notebook `notebooks/03_unsupervised_analysis.ipynb` inclut, après l'analyse non supervisée, une section de **pseudo-labelling** des images non labellisées.
+Le notebook `notebooks/03_unsupervised_analysis.ipynb` inclut, après l'analyse non supervisée, une section de **pseudo-labellisation** des images non labellisées.
 
 ### Pipeline
 
@@ -266,42 +262,42 @@ Le notebook `notebooks/03_unsupervised_analysis.ipynb` inclut, après l'analyse 
 3. Calcul des scores de confiance (ratio de distances aux centroïdes, borné [0.5, 1.0])
 4. Sauvegarde des pseudo-labels dans `data/processed/weak_labels/`
 
-### Séparation stricte labeled / weakly_labeled
+### Séparation stricte labels forts / pseudo-labels
 
-Les données **fortement labellisées** et **faiblement labellisées** (pseudo-labels) sont toujours maintenues séparées :
+Les données **fortement labellisées** et les **pseudo-labels** sont toujours maintenus séparés :
 
 | Artefact | Chemin |
 |---|---|
-| Embeddings labeled | `data/processed/embeddings/resnet18_avgpool.npy` (95 × 512) |
-| Metadata labeled | `data/processed/embeddings/resnet18_metadata.csv` |
-| Embeddings unlabeled | `data/processed/embeddings/resnet18_avgpool_unlabeled.npy` (1215 × 512) |
+| Embeddings labellisés | `data/processed/embeddings/resnet18_avgpool.npy` (95 × 512) |
+| Métadonnées labellisées | `data/processed/embeddings/resnet18_metadata.csv` |
+| Embeddings sans label | `data/processed/embeddings/resnet18_avgpool_unlabeled.npy` (1215 × 512) |
 | **Pseudo-labels** | **`data/processed/weak_labels/pseudo_labels.csv`** |
-| Manifeste labeled | `data/processed/weak_labels/strongly_labeled_manifest.csv` |
+| Manifeste des labels forts | `data/processed/weak_labels/strongly_labeled_manifest.csv` |
 
 ### Garde-fous de non-contamination
 
 Des assertions dans le notebook vérifient systématiquement :
-1. **0 fichier en commun** entre les sets labeled et pseudo-labeled
+1. **0 fichier en commun** entre les ensembles labels forts et pseudo-labels
 2. **Chemins de sortie distincts** pour chaque artefact
 3. **Embeddings labellisés intacts** après l'opération (vérification `np.allclose`)
-4. **Cohérence des tailles** : labeled + pseudo = total attendu
+4. **Cohérence des tailles** : labels forts + pseudo-labels = total attendu
 
-## 11) Baseline supervisée (étape 4)
+## 10) Référence supervisée (étape 4)
 
-Le notebook `notebooks/04_semi_supervised_method.ipynb` construit une **baseline supervisée pure** entraînée uniquement sur les images fortement labellisées, servant de référence pour la comparaison avec le semi-supervisé.
+Le notebook `notebooks/04_semi_supervised_method.ipynb` construit une **référence supervisée pure** entraînée uniquement sur les images fortement labellisées, servant de point de comparaison pour le semi-supervisé.
 
 ### Pipeline
 
 1. Chargement des images labellisées (exclusion des doublons + quasi-doublons)
 2. Split stratifié train (70%) / val (15%) / test (15%)
-3. Phase 1 : fine-tune du head de classification (backbone ResNet18 gelé, lr=1e-3)
-4. Phase 2 : dégel partiel de `layer4` + fine-tune à lr réduit (1e-4)
+3. Phase 1 : ajustement de la couche finale (`ResNet18` gelé, lr=1e-3)
+4. Phase 2 : dégel partiel de `layer4` + ajustement fin à lr réduit (1e-4)
 5. Évaluation sur le jeu de test : F1 weighted, accuracy, ROC-AUC, confusion matrix
 6. Logging MLflow + sauvegarde modèle et courbes d'apprentissage
 
 ### Gestion du déséquilibre
 
-- `WeightedRandomSampler` pour équilibrer les classes dans le train loader
+- `WeightedRandomSampler` pour équilibrer les classes dans le loader d'entraînement
 - Métrique principale : F1 weighted (adaptée au déséquilibre)
 
 ### Artefacts
@@ -313,25 +309,25 @@ Le notebook `notebooks/04_semi_supervised_method.ipynb` construit une **baseline
 | Confusion matrix | `reports/figures/baseline_confusion_matrix.png` |
 | Splits | `data/processed/splits/{train,val,test}.csv` |
 
-### Definition of Done
+### Livrables attendus
 
 - Score baseline (F1, ROC-AUC) sur le jeu de test
 - Confusion matrix
 - Modèle sauvegardé + courbes d'apprentissage
 - Run MLflow loggé
 
-## 12) Semi-supervisé (étape 4)
+## 11) Approche semi-supervisée (étape 4)
 
-Le même notebook `notebooks/04_semi_supervised_method.ipynb` inclut (partie 2) une approche **semi-supervisée** : pré-entraînement sur les pseudo-labels puis fine-tune sur les labels forts.
+Le même notebook `notebooks/04_semi_supervised_method.ipynb` inclut (partie 2) une approche **semi-supervisée** : pré-entraînement sur les pseudo-labels puis ajustement sur les labels forts.
 
 ### Pipeline
 
-1. Chargement des `1 215` pseudo-labels + assertions de non-contamination (0 overlap avec train/val/test)
-2. Pré-entraînement sur weak labels (backbone gelé, lr=1e-3, `label_smoothing=0.1`)
-3. Fine-tune head sur labels forts (backbone gelé, lr=1e-3)
-4. Dégel `layer4` + fine-tune (lr=1e-4)
+1. Chargement des `1 215` pseudo-labels + vérifications de non-contamination (0 fichier en commun avec train/val/test)
+2. Pré-entraînement sur pseudo-labels (`ResNet18` gelé, lr=1e-3, `label_smoothing=0.1`)
+3. Ajustement de la couche finale sur labels forts (`ResNet18` gelé, lr=1e-3)
+4. Dégel `layer4` + ajustement fin (lr=1e-4)
 5. Évaluation sur le même test set (15 images)
-6. Comparaison avec la baseline supervisée
+6. Comparaison avec la référence supervisée
 
 ### Résultats comparés
 
@@ -342,7 +338,7 @@ Le même notebook `notebooks/04_semi_supervised_method.ipynb` inclut (partie 2) 
 | Test ROC-AUC | 0.911 | **0.964** | +0.054 |
 | Test Accuracy | 0.667 | **0.867** | +0.200 |
 
-**Conclusion** : sur le run principal par défaut (`seed=42`), le semi-supervisé fait mieux que la baseline brute. En revanche, ce signal ne suffit pas à conclure, car le tuning montre ensuite qu'une baseline légèrement ajustée reprend l'avantage. Il faut donc lire cette partie comme un point de départ, pas comme le verdict final.
+**Conclusion** : sur le run principal par défaut (`seed=42`), le semi-supervisé fait mieux que la référence supervisée brute. En revanche, ce signal ne suffit pas à conclure, car les réglages simples montrent ensuite qu'une référence légèrement ajustée reprend l'avantage. Il faut donc lire cette partie comme un point de départ, pas comme le verdict final.
 
 ### Artefacts
 
@@ -355,17 +351,17 @@ Le même notebook `notebooks/04_semi_supervised_method.ipynb` inclut (partie 2) 
 | Comparaison matrices | `reports/figures/comparison_confusion_matrices.png` |
 | MLflow run | `semi_supervised` |
 
-## 13) Tuning hyperparamètres & comparaison finale (étape 4)
+## 12) Réglages simples et comparaison finale (étape 4)
 
-Le notebook 04 inclut (partie 3) un **tuning léger** d'hyperparamètres : 8 configurations testées (4 baseline + 4 semi-supervisé) pour vérifier la robustesse des conclusions.
+Le notebook 04 inclut (partie 3) quelques **réglages simples** : 8 configurations testées (4 référence supervisée + 4 semi-supervisé) pour vérifier la robustesse des conclusions.
 
 ### Configurations testées
 
 | Config | Stratégie | Description |
 |---|---|---|
 | `base_default` | baseline | Config de référence |
-| `base_no_unfreeze` | baseline | Head seul, sans dégel layer4 |
-| `base_bs16` | baseline | Batch size 16 |
+| `base_no_unfreeze` | baseline | Couche finale seule, sans dégel de `layer4` |
+| `base_bs16` | baseline | Taille de lot 16 |
 | `base_dropout05` | baseline | Dropout 0.5 |
 | `semi_default` | semi | Config de référence |
 | `semi_high_conf` | semi | Pseudo-labels haute confiance (≥ 0.65) |
@@ -387,13 +383,13 @@ Le notebook 04 inclut (partie 3) un **tuning léger** d'hyperparamètres : 8 con
 
 ### Décision finale
 
-Sur le split principal, le semi-supervisé par défaut fait mieux que la baseline brute, mais la meilleure configuration globale reste une **baseline supervisée ajustée** :
+Sur le split principal, le semi-supervisé par défaut fait mieux que la référence brute, mais la meilleure configuration globale reste une **référence supervisée ajustée** :
 - `base_dropout05` atteint `F1=0.9327`, avec `0 FN` et `1 FP` ;
 - les meilleures variantes semi plafonnent à `F1=0.8667`, avec `1 FN` et `1 FP` ;
 - le filtrage haute confiance dégrade fortement les résultats ;
 - sur 15 images test, une seule erreur change fortement les métriques, donc il faut rester prudent.
 
-**Verdict** : le tuning ne confirme pas un avantage du semi-supervisé. À ce stade, la baseline supervisée reste la meilleure référence.
+**Verdict** : ces réglages simples ne confirment pas un avantage du semi-supervisé. À ce stade, la référence supervisée reste la meilleure option.
 
 ### Artefacts
 
@@ -404,7 +400,7 @@ Sur le split principal, le semi-supervisé par défaut fait mieux que la baselin
 | Tableau CSV | `reports/figures/hyperparams_comparison.csv` |
 | MLflow run | `hyperparams_comparison` |
 
-## 14) Évaluation multi-seeds (étape 4)
+## 13) Évaluation multi-seeds (étape 4)
 
 Évaluation robuste sur **5 seeds** (splits différents) pour vérifier la stabilité des conclusions.
 
@@ -412,7 +408,7 @@ Sur le split principal, le semi-supervisé par défaut fait mieux que la baselin
 
 - Seeds : `[0, 1, 2, 3, 4]` — chaque seed produit un split train/val/test différent
 - 2 runs par seed : baseline (supervisé pur) + semi-supervisé (label_smoothing=0.2)
-- Garde-fous anti data leakage : assert 0 overlap pseudo ∩ {train, val, test} pour chaque seed
+- Garde-fous contre la fuite d'information : assertion `0` recouvrement pseudo ∩ {train, val, test} pour chaque seed
 - 10 runs MLflow avec tag `multiseed=true`
 
 ### Résultats agrégés (moyenne ± std)
