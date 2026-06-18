@@ -14,7 +14,7 @@ numpy = "^2.0"
 pandas = "^2.2"
 scikit-learn = "^1.5"
 matplotlib = "^3.9"
-pillow = "^10.4"
+pillow = ">=10.4,<13.0"
 opencv-python = "^4.10"
 tqdm = "^4.66"
 seaborn = "^0.13"
@@ -27,9 +27,9 @@ python-dotenv = "^1.0"
 scikit-image = "^0.26.0"
 
 [tool.poetry.group.dev.dependencies]
-pytest = "^8.3"
+pytest = ">=8.3,<10.0"
 ruff = "^0.6"
-black = "^24.8"
+black = ">=24.8,<27.0"
 
 [tool.black]
 line-length = 100
